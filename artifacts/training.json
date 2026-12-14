@@ -1,0 +1,11 @@
+{
+  "best_epoch": 13,
+  "validation_macro_f1": 0.8936712505555542,
+  "seed": 62,
+  "epochs": 14,
+  "batch_size": 128,
+  "device": "cpu",
+  "threads": 4,
+  "torch": "2.8.0+cpu",
+  "parameters": 83768
+}

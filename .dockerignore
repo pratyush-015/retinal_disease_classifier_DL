@@ -1,0 +1,9 @@
+.git
+.venv
+**/__pycache__
+data
+report
+tests
+results/test_predictions.csv
+artifacts/best.pt
+artifacts/partitions.npz

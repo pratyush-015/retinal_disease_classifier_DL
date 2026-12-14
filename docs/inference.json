@@ -1,0 +1,12 @@
+{
+  "dataset": "OCTMNIST 64",
+  "size": 64,
+  "classes": [
+    "CNV",
+    "DME",
+    "Drusen",
+    "Normal"
+  ],
+  "temperature": 1.1881551179529004,
+  "onnx_sha256": "eb4030d270caffa9bacb4ec33fa93bf9137b27005184ed4064255bc9e760a7fa"
+}

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#153d38" />
+    <title>Retinal OCT classifier</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./vendor/ort.wasm.min.js" defer></script>
+    <script src="./local-model.js" defer></script>
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="shell head">
+        <a class="brand" href="./">Retinal OCT</a>
+        <nav aria-label="Workspace">
+          <button id="scan-tab" aria-pressed="true">Classifier</button
+          ><button id="bench-tab" aria-pressed="false">Benchmark</button>
+        </nav>
+      </div>
+    </header>
+    <main class="shell">
+      <section id="scan-section">
+        <div class="intro">
+          <h1>Retinal OCT classifier</h1>
+          <p>
+            Classify a retinal cross-section and inspect the evidence behind the
+            prediction.
+          </p>
+        </div>
+        <div class="work">
+          <article class="viewer">
+            <div class="view-head">
+              <h2>Scan viewer</h2>
+              <div class="switch" aria-label="Display mode">
+                <button id="original" aria-pressed="true">Original</button
+                ><button id="overlay" aria-pressed="false" disabled>
+                  Activation map
+                </button>
+              </div>
+            </div>
+            <div class="viewport">
+              <img
+                id="scan"
+                alt="Processed retinal OCT cross-section"
+                hidden
+              /><span id="empty">Select a scan to begin</span>
+            </div>
+            <div class="view-foot">
+              <span id="source">OCT B-scan</span
+              ><span id="resolution">64 × 64 input</span>
+            </div>
+          </article>
+          <article class="result">
+            <div class="result-head">
+              <h2>Model output</h2>
+              <span class="chip">4 classes</span>
+            </div>
+            <div id="output" aria-live="polite">
+              <div class="big" id="winner">Waiting for scan</div>
+              <p id="full-name"></p>
+            </div>
+            <div id="scores" aria-label="Calibrated class scores"></div>
+            <div id="map-note">
+              The activation map highlights regions that contributed most
+              strongly to the predicted class.
+            </div>
+          </article>
+        </div>
+        <div class="sources">
+          <div>
+            <h2>Benchmark examples</h2>
+            <p>Select a labeled OCTMNIST validation scan.</p>
+          </div>
+          <div id="examples" class="examples"></div>
+        </div>
+        <div class="upload">
+          <div>
+            <h2>Analyze your own scan</h2>
+            <p>
+              Grayscale OCT B-scan · PNG or JPEG · up to 8 MiB · processed on
+              your device
+            </p>
+          </div>
+          <label class="file-button"
+            >Choose scan<input
+              type="file"
+              id="upload"
+              accept="image/png,image/jpeg"
+          /></label>
+        </div>
+        <p id="status" role="status"></p>
+      </section>
+      <section id="bench-section" hidden>
+        <div class="intro">
+          <h1>Benchmark results</h1>
+          <p>
+            Frozen models evaluated on the official 1,000-scan OCTMNIST test
+            split.
+          </p>
+        </div>
+        <div id="summary" class="metric-grid"></div>
+        <div class="work bench">
+          <article class="pane">
+            <h2>Confusion matrix</h2>
+            <p>Rows are reference labels. Columns are CNN predictions.</p>
+            <div id="matrix"></div>
+          </article>
+          <article class="pane">
+            <h2>Matched baseline</h2>
+            <p>Both models used the same 16,000 training scans and test set.</p>
+            <div id="comparison"></div>
+          </article>
+        </div>
+        <div class="pane limits">
+          <h2>How to read these scores</h2>
+          <p>
+            Each test class contains 250 scans. The reported accuracy describes
+            performance on these images. Patient identifiers are unavailable in
+            the benchmark archive, so patient independence cannot be verified. A
+            class score or heatmap cannot confirm a diagnosis.
+          </p>
+        </div>
+      </section>
+    </main>
+    <footer class="shell">
+      Educational research demo · Use de-identified benchmark scans. Clinical
+      use requires independent validation.
+      <a href="https://medmnist.com/" target="_blank" rel="noopener noreferrer"
+        >OCTMNIST data</a
+      >
+      ·
+      <a
+        href="https://creativecommons.org/licenses/by/4.0/"
+        target="_blank"
+        rel="noopener noreferrer"
+        >CC BY 4.0</a
+      >
+    </footer>
+  </body>
+</html>

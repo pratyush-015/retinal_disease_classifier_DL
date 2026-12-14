@@ -1,0 +1,151 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx,amsmath,booktabs}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\newcommand{\studentname}{Pratyush Deoghare}
+\newcommand{\department}{Department of Electrical Engineering}
+\newcommand{\institute}{National Institute of Technology Silchar, Assam, India}
+\hypersetup{pdftitle={Retinal Disease Classification Using Deep Learning on Optical Coherence Tomography Scans},pdfauthor={Pratyush Deoghare}}
+\begin{document}
+\title{Retinal Disease Classification Using Deep Learning\\on Optical Coherence Tomography Scans}
+\author{\IEEEauthorblockN{\studentname}
+\IEEEauthorblockA{\department\\\institute}}
+\maketitle
+
+\begin{abstract}
+This study compares a residual convolutional network with logistic regression on the same 16,000 retinal optical coherence tomography images. Three disease labels and a normal class form a four-way classification task. Exact pixel hashing separates optimization, model selection and probability calibration. On the 1,000-image official OCTMNIST test set, the network classified 846 images correctly, compared with 585 for the baseline. Its macro F1 was 0.845 and its macro one-versus-rest ROC-AUC was 0.970. Drusen had the lowest recall (0.700), with 59 scans assigned to choroidal neovascularization. The 83,768-parameter network exports to a 331\,KiB ONNX graph and runs in a web browser on a CPU. These results describe performance on a balanced image benchmark. Patient identifiers and external clinical validation are unavailable.
+\end{abstract}
+\begin{IEEEkeywords}
+retinal OCT, classification, residual convolutional network, probability calibration, class activation mapping
+\end{IEEEkeywords}
+
+\section{Introduction}
+Optical coherence tomography (OCT) produces cross-sectional retinal images. In a B-scan, intensity varies across the depth and lateral position of the tissue. A classifier can exploit the shape and continuity of visible layers, as well as local changes in intensity. Kermany \emph{et al.} studied retinal OCT classification using deep learning \cite{kermany}. OCTMNIST provides standardized, reduced-resolution versions of these images for reproducible comparisons \cite{yang,release}.
+
+Each B-scan has one label: choroidal neovascularization (CNV), diabetic macular edema (DME), drusen, or normal. The experiment measures the gain over a fixed-feature baseline, examines class-specific errors, and tests whether a browser can run the same network on a CPU.
+
+\section{Data and experimental design}
+\subsection{Sampling and separation}
+The 64-pixel OCTMNIST release contains 97,477 training, 10,832 validation and 1,000 test images \cite{release}. Training labels are imbalanced: the source training pool contains 46,026 normal images and 7,754 drusen images. To give each class equal representation within a CPU budget, a seeded sampler selected 4,000 distinct training images per class. Two additional balanced sets came from the official validation pool. Table~\ref{tab:split} specifies their roles. Fig.~\ref{fig:scans} shows one validation example per class.
+
+\begin{table}[!ht]
+\caption{Experimental cohorts and allowed uses}
+\label{tab:split}\centering\small
+\begin{tabular}{@{}lrrl@{}}\toprule
+Cohort & Per class & Total & Use\\\midrule
+Training & 4,000 & 16,000 & Fit model weights\\
+Selection & 300 & 1,200 & Rank checkpoints\\
+Calibration & 300 & 1,200 & Fit one temperature\\
+Official test & 250 & 1,000 & Evaluate fixed models\\\bottomrule
+\end{tabular}\end{table}
+\begin{figure}[!ht]\centering
+\includegraphics[width=\columnwidth]{examples.pdf}
+\caption{OCTMNIST validation examples enlarged from $64\times64$. Each is the first official validation row bearing its label. Source images: Kermany \emph{et al.}, adapted by MedMNIST \cite{kermany,release}, CC BY 4.0.}
+\label{fig:scans}\end{figure}
+
+An initial audit found identical pixel arrays across candidate development sets. The final sampler computes SHA-256 over the raw grayscale pixels in the official training and validation pools. It excludes pixel groups carrying conflicting labels and reserves each selected array for only one development role. The official test set retains its published composition for comparison. A second analysis counts each distinct test image once.
+
+The archive supplies images and labels but no patient or volume keys. Two different slices can therefore come from the same eye even when their hashes differ. This matters in OCT, where closely spaced B-scans can resemble one another \cite{tampu}. Exact-image checks answer a narrower question than a patient-grouped split. All results below are image-level estimates.
+
+\subsection{Preprocessing and comparator}
+The benchmark already contains square images. A grayscale value $v$ is mapped to $v/127.5-1$ for the CNN. During training, a horizontal flip is applied to a minibatch with probability 0.5. A lateral flip preserves the depth axis. No random transformation is used for checkpoint selection or evaluation.
+
+For the baseline, an $8\times8$ grid divides a scan into 64 cells. Each cell contributes mean intensity, intensity standard deviation, mean absolute horizontal difference and mean absolute vertical difference. This produces 256 features. The training set defines the mean and variance for standardization. A multinomial logistic regression with $L_2$ regularization ($C=1$) maps the features to four scores. It sees exactly the same scans as the CNN. 
+
+\section{Residual classifier}
+\subsection{Architecture and optimization}
+A $3\times3$ convolution first reduces the spatial dimensions by half. Three residual blocks learn feature maps with increasing channel counts (Table~\ref{tab:net}). Each block contains two $3\times3$ convolutions with batch normalization. ReLU follows the first convolution and the addition of the shortcut. When the output channel count changes, a $1\times1$ projection and batch normalization align the shortcut. The classifier produces four spatial maps with a $1\times1$ convolution. Averaging over each map yields one class logit. This design links the spatial evidence directly to the class score \cite{zhou}.
+
+\begin{table}[!ht]\caption{Residual CNN, tensor sizes for one scan}\label{tab:net}
+\centering\small\begin{tabular}{@{}lcl@{}}\toprule
+Stage & Stride & Output ($H\times W\times C$)\\\midrule
+Grayscale input & -- & $64\times64\times1$\\
+Stem convolution & 2 & $32\times32\times12$\\
+Residual block 1 & 2 & $16\times16\times24$\\
+Residual block 2 & 2 & $8\times8\times40$\\
+Residual block 3 & 1 & $8\times8\times56$\\
+Class maps & 1 & $8\times8\times4$\\
+Spatial mean & -- & 4 logits\\\bottomrule\end{tabular}\end{table}
+
+Training used random initialization, seed 62, minibatches of 128, cross-entropy and AdamW with weight decay $5\times10^{-4}$. A cosine schedule reduced the learning rate from 0.002 toward 0.00012 over 14 epochs. The checkpoint with the highest selection-set macro F1 was retained. In the recorded CPU run, epoch 13 reached 0.894. Epoch 14 had a lower training loss but a lower selection F1 (Fig.~\ref{fig:learning}).
+
+\begin{figure}[!ht]\centering
+\includegraphics[width=\columnwidth]{learning.pdf}
+\caption{Optimization history. The marker identifies the checkpoint selected by macro F1. Loss and F1 measure different properties of the predictions.}
+\label{fig:learning}\end{figure}
+
+\subsection{Calibration and evaluation}
+For frozen logits $z_k$, a scalar $T$ is fitted on the calibration cohort by minimizing the negative log likelihood (NLL) of its labels \cite{guo}. The reported class scores are
+\begin{equation}
+ p_k(x;T)=\frac{\exp(z_k(x)/T)}{\sum_{j=1}^{4}\exp(z_j(x)/T)}.
+\end{equation}
+A positive temperature preserves the winning class for each scan. Macro F1 averages the F1 scores of the four classes with equal weight. Macro ROC-AUC averages four one-versus-rest ranking scores. Expected calibration error (ECE) groups top-class confidences into ten equal-width bins. It averages the absolute confidence--accuracy gaps, weighted by bin frequency. 
+
+\section{Results and error analysis}
+\subsection{Comparison on the official split}
+Table~\ref{tab:models} reports predictions from the exported model. The CNN gains 26.1 percentage points in accuracy over the matched baseline. The macro F1 gain is 0.279. The high one-versus-rest AUC and lower top-class accuracy address different questions: a class can rank its own images ahead of most negatives even while losing to another class on a particular scan.
+
+\begin{table}[!ht]\caption{Performance on the 1,000 official test images}\label{tab:models}\centering\small
+\begin{tabular}{@{}lrrr@{}}\toprule
+Classifier & Accuracy & Macro F1 & Macro AUC\\\midrule
+Logistic regression & 0.585 & 0.567 & 0.825\\
+Residual CNN, calibrated & \textbf{0.846} & \textbf{0.845} & \textbf{0.970}\\\bottomrule
+\end{tabular}\end{table}
+
+No official test image exactly matched any retained development image. Inside the test set, 25 rows were repetitions and no identical pixel arrays had conflicting labels. Keeping the first occurrence of each array yields 975 distinct images. Accuracy on those images is 84.4\%, macro F1 is 0.841 and macro AUC is 0.969.
+
+\subsection{Where errors concentrate}
+The 154 mistakes are far from evenly distributed (Fig.~\ref{fig:matrix}). Of the 250 drusen images, 175 were correctly recognized, 59 were labeled CNV, seven DME and nine normal. The drusen-to-CNV error alone accounts for 38.3\% of all mistakes. CNV has the highest recall, yet its precision falls to 0.742 because scans from other classes frequently receive that label. Normal has high precision (0.953) but only 205 of its 250 images are correctly assigned.
+
+\begin{figure}[!ht]\centering
+\includegraphics[width=.90\columnwidth]{confusion.pdf}
+\caption{Official test confusion matrix. Every row contains 250 scans. The largest off-diagonal cell is drusen predicted as CNV.}
+\label{fig:matrix}\end{figure}
+\begin{table}[!ht]\caption{Per-class performance of the calibrated CNN}\centering\small
+\begin{tabular}{@{}lrrr@{}}\toprule
+Reference class & Precision & Recall & F1\\\midrule
+CNV & 0.742 & 0.944 & 0.831\\
+DME & 0.875 & 0.920 & 0.897\\
+Drusen & 0.858 & 0.700 & 0.771\\
+Normal & 0.953 & 0.820 & 0.882\\\bottomrule
+\end{tabular}\end{table}
+
+The fitted temperature was 1.188. On the official test set, NLL decreased from 0.458 to 0.435 and ECE from 0.062 to 0.046. Individual confident errors still occur. For example, among 595 scans in the highest confidence bin, mean confidence was 97.5\%, while 94.8\% were correct.
+
+\subsection{Interpreting one wrong decision}
+Let $F_j(u,v)$ denote final feature channel $j$, and $w_{kj}$ and $b_k$ the classifier parameters for class $k$. The map
+\begin{equation}
+ M_k(u,v)=b_k+\sum_j w_{kj}F_j(u,v)
+\end{equation}
+has spatial mean $z_k$. The interface rescales the winning map between its own minimum and maximum, enlarges it and overlays it on the processed scan. Warm colors indicate relatively larger local contributions within that image. Rescaling discards absolute magnitude, and the $8\times8$ grid limits localization precision. No lesion boundary supervision was available.
+
+Fig.~\ref{fig:error} shows the first test row in the most frequent error group. The reference is drusen, yet the calibrated CNV score is 0.951. The map shows which regions increased a particular model score. This example demonstrates why a bright region cannot independently establish that a lesion is present.
+
+\begin{figure}[!ht]\centering
+\includegraphics[width=.85\columnwidth]{error.pdf}
+\caption{Test row 16 (zero-based). Left: benchmark image. Right: activation map of the incorrect CNV prediction. Source image: OCTMNIST \cite{release}, CC BY 4.0.}
+\label{fig:error}\end{figure}
+
+\section{Deployment and reproducibility}
+The chosen checkpoint exports to one ONNX graph with two outputs: logits and four class maps. On all 1,000 official test inputs, native PyTorch and CPU ONNX Runtime agreed on the predicted class. The largest absolute difference between corresponding logits was $6.68\times10^{-6}$. The graph occupies 338,812 bytes. The browser deployment also ships a WebAssembly runtime, so its total download is larger than the graph alone.
+
+The static interface runs inference on the user's device using ONNX Runtime Web \cite{ort}. It includes four labeled validation examples, probabilities, an activation overlay and a benchmark view. An optional FastAPI service accepts raw PNG or JPEG bytes. An uploaded rectangular scan is center-cropped and resized to the training resolution. The browser uses Canvas for resizing and the API uses Pillow. Arbitrary resized images can therefore differ slightly even when the runtimes use identical weights.
+
+The source includes checksummed data retrieval, split indices, training history, weights and export code. Row-level predictions allow the reported confusion matrix and accuracy to be checked without retraining.
+
+\section{Limitations and conclusion}
+A single seed and four balanced categories limit the breadth of inference. Downsampling can suppress small structures, and this experiment does not isolate its contribution to drusen errors. Input checks catch obvious format problems or flat images, but unrelated grayscale images can still obtain high scores. Clinical evaluation would require full-resolution, patient-grouped data from an independent site, representative disease prevalence and review of errors with qualified readers.
+
+On this four-class benchmark, learned spatial filters substantially improved classification over a fixed-feature comparator, while a small export made on-device inference practical. A follow-up experiment could repeat the drusen-to-CNV analysis at higher resolution on disjoint patients, holding the cohort and evaluation rules fixed.
+
+\begin{thebibliography}{00}
+\bibitem{kermany} D.~S. Kermany \emph{et al.}, \textquotedblleft Identifying medical diagnoses and treatable diseases by image-based deep learning,\textquotedblright\ \emph{Cell}, vol.~172, no.~5, pp.~1122--1131.e9, 2018, doi: 10.1016/j.cell.2018.02.010.
+\bibitem{yang} J.~Yang \emph{et al.}, \textquotedblleft MedMNIST v2: A large-scale lightweight benchmark for 2D and 3D biomedical image classification,\textquotedblright\ \emph{Scientific Data}, vol.~10, art.~41, 2023, doi: 10.1038/s41597-022-01721-8.
+\bibitem{release} J.~Yang \emph{et al.}, \textquotedblleft MedMNIST+: Standardized datasets for 2D and 3D biomedical image classification,\textquotedblright\ Zenodo, ver.~3.0, 2024. \url{https://doi.org/10.5281/zenodo.10519652}
+\bibitem{tampu} I.~E. Tampu, A. Eklund and N. Haj-Hosseini, \textquotedblleft Inflation of test accuracy due to data leakage in deep learning-based classification of OCT images,\textquotedblright\ \emph{Scientific Data}, vol.~9, art.~580, 2022, doi: 10.1038/s41597-022-01618-6.
+\bibitem{zhou} B. Zhou, A. Khosla, A. Lapedriza, A. Oliva and A. Torralba, \textquotedblleft Learning deep features for discriminative localization,\textquotedblright\ in \emph{Proc. IEEE CVPR}, 2016, pp.~2921--2929.
+\bibitem{guo} C. Guo, G. Pleiss, Y. Sun and K.~Q. Weinberger, \textquotedblleft On calibration of modern neural networks,\textquotedblright\ in \emph{Proc. ICML}, 2017, pp.~1321--1330.
+\bibitem{ort} Microsoft, \textquotedblleft Deploying ONNX Runtime Web,\textquotedblright\ ONNX Runtime documentation. \url{https://onnxruntime.ai/docs/tutorials/web/deploy.html}
+\end{thebibliography}
+\end{document}
