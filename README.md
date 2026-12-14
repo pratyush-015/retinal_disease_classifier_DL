@@ -1,12 +1,12 @@
 # Retinal Disease Classification Using Deep Learning
 
-**Category 10 · Application-Oriented and Mini-Project · Topic 62**
+**Submitted as Assignment for EC-481: Category 10 · Application-Oriented and Mini-Project · Topic 62**
 
 A trained residual CNN assigns a retinal optical coherence tomography (OCT) B-scan to one of four benchmark classes. The browser app runs the model locally, shows all four calibrated scores, and displays a class activation map. Both the model and inference runtime ship with the project. No API key, GPU, training step or paid subscription is needed to try it.
 
 ![Retinal OCT demo displaying the predicted class, score distribution and activation overlay](media/demo.png)
 
-## Run the demo
+## Run
 
 Extract the submission ZIP. Open a terminal in the folder containing this README and run the following using Python 3.
 
@@ -20,11 +20,8 @@ On Windows, use `py` in place of `python` if needed. Visit **http://127.0.0.1:80
 2. Select **Drusen** to see a genuine error. The reference label is drusen and this validation example is predicted as normal. Examples are the first validation image in each class.
 3. Open **Benchmark** to see the confusion matrix and baseline comparison. **Choose scan** accepts a grayscale PNG or JPEG OCT B-scan up to 8 MiB. The browser performs inference locally. Use de-identified images.
 
-## Assignment and Overleaf
 
-The assignment ZIP includes the source, fitted weights, test predictions, web demo and three-page IEEE conference report. The PDF is in `report/Retinal_OCT_IEEE_Report.pdf`. To edit it on Overleaf, select **New project → Existing project (.zip)** and import `report/Retinal_OCT_Overleaf.zip`. Use `main.tex` as the main document and `pdfLaTeX` as the compiler. The source includes the IEEEtran conference class, references and all figures. The source was compiled with pdfLaTeX and the PDF page count was checked. The author block uses Pratyush Deoghare, Department of Electrical Engineering, NIT Silchar. Edit the three commands above the document body if your submission requires a roll number, co-authors or a different affiliation. Recompile before downloading the final PDF.
-
-## Results you can reproduce
+## Results
 
 | Model | Official test images | Accuracy | Macro F1 | Macro one-vs-rest ROC-AUC |
 |---|---:|---:|---:|---:|
@@ -42,11 +39,6 @@ The official test set contains 250 images per class. No test row matched a selec
 | Drusen | 0.858 | 0.700 | 0.771 |
 | Normal | 0.953 | 0.820 | 0.882 |
 
-## Publish a free demo
-
-**GitHub Pages.** Create a public repository and upload the extracted project, keeping `docs/` at the repository root. Under **Settings → Pages**, select **Deploy from a branch**, choose your branch and the **/docs** folder, then save. The generated Pages URL runs the complete classifier. The site uses relative paths and bundles its ONNX graph and runtime. [GitHub Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)
-
-**Hugging Face Static Spaces.** Create a Space with the **Static HTML** SDK. Upload the *contents* of `docs/` to its root, preserving `vendor/`, `examples/` and the supplied static-SDK README. Open the Space after the upload finishes. Static hosting runs inference in the visitor's browser. [Static Spaces documentation](https://huggingface.co/docs/hub/spaces-sdks-static)
 
 ## Use the Python API
 
@@ -106,7 +98,7 @@ The official archive downloads to `data/octmnist_64.npz` (approximately 312 MB) 
 | `report/` | Compiled paper, Overleaf import, LaTeX source and reproducible figures |
 | `tests/` | Checks on saved predictions, exported files, image handling and the live HTTP service |
 
-## Explain it in a project interview
+## Explaination
 
 - **Why a CNN?** The baseline summarizes fixed 8 × 8 cells using brightness, contrast and gradients. The CNN learns filters jointly with the class objective. On the same splits this increased accuracy by 26.1 percentage points.
 - **Why separate selection and calibration?** One set decides which epoch to keep. The other fits score sharpness after the weights are frozen. Test data serve neither role.
